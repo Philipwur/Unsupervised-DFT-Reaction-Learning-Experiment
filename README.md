@@ -113,4 +113,4 @@ Data/          place for the trajectories
 
 ## Licence
 
-This work is licensed under the MIT licence, see [LICENSE](LICENSE). Copyright 2026 Philip Würzner, Delft University of Technology.
+This work is licensed under the MIT licence, see [LICENSE](LICENSE). The copyright waiver of TU Delft is in [COPYRIGHT_WAIVER.md](COPYRIGHT_WAIVER.md).
