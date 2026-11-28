@@ -1,69 +1,75 @@
 # Unsupervised reaction discovery in AIMD of ZrC oxidation
 
-I had 16 *ab initio* MD trajectories of zirconium carbide oxidising, and a set of hand-written bond rules for deciding which carbon atom is in the lattice, in a carbon chain, or gone as CO. The idea here was to drop the rules and let the data say what the states are: fingerprint every atom, cluster the fingerprints, and read reactions off the transitions between clusters. Maybe it would find chemistry I hadn't thought to write a rule for.
+This is a side project from my PhD. In my first paper ([arXiv:2610.03293](https://arxiv.org/abs/2610.03293), called Paper 1 below) I classified carbon atoms in oxidising ZrC with hand-written bond rules: lattice carbon, carbon in a chain, carbon that left as CO or CO₂. Here I tried to get the same kind of states out of the trajectories by clustering atomic environments, with no rules given. I was hoping it would also pick up reactions I had not written a rule for.
 
-It found everything I already knew and nothing I didn't. This repo has the pipeline, the tests that made me stop, and my notes on why it went that way ([POSTMORTEM.md](POSTMORTEM.md)).
+It reproduced the states I already had. It did not find new ones, and the event counts it gave depended on the clustering settings. After about a week I went back to the bond rules. I'm keeping the code here with the checks I ran, and [POSTMORTEM.md](POSTMORTEM.md) has my notes on why I think it did not work.
 
-The trajectories come from the small-cell DFT oxidation runs in my first paper ([arXiv:2610.03293](https://arxiv.org/abs/2610.03293), "Paper 1" below), made with [SGUSCHI](https://github.com/Philipwur/SGUSCHI).
+The trajectories were generated with [SGUSCHI](https://github.com/Philipwur/SGUSCHI).
 
-## The short version
+## Results in brief
 
-- With no labels at all, the learned states give the same chain-carbon counts as Paper 1, to within 5 atoms out of 183.
-- That holds across nine different descriptor, PCA and seed settings.
-- The atomic environments at the interface are a smooth cloud, so the clustering ends up cutting it into arbitrary tiles.
-- Because of that, 11 of 27 event classes change their count by 40 % or more depending on settings.
-- Knowing an atom's learned state doesn't help predict what it does next. Counting its bonds does just as well.
+- The learned states give the Paper 1 chain-carbon counts to within 5 atoms out of 183, with no labels used anywhere.
+- This holds for the nine descriptor, PCA and seed settings I tried (0 to 8 atoms difference).
+- HDBSCAN leaves 27 to 66% of the carbon environments unassigned. A Gaussian mixture assigns all of them but needs 16 to 20 states per element.
+- Of 27 event classes, 12 keep their count within 20% across settings and 11 change by 40% or more.
+- Adding the learned state to bond counts does not improve the prediction of what a carbon atom does next (AUC 0.530 against 0.562).
 
-So I went back to bond rules, and kept the learned states as a sanity check on them.
+## Pipeline
 
-## What the pipeline does
-
-| Stage | Script | In plain words |
+| Stage | Script | What it does |
 |---|---|---|
-| 1 | `Stage1_Soap.py` | SOAP fingerprint for every atom, one frame per ps (DScribe; cutoff 5.0 Å, n_max 6, l_max 4, width 0.5 Å, 1500 features) |
-| 2 | `Stage2_Pca.py` | PCA per element, fitted once and frozen (95 % of variance, 10 to 20 components) |
-| 3 | `Stage3_Cluster.py` | Gaussian mixture per element. The number of states is picked on held-out likelihood. HDBSCAN is still in there if you want to see it fail |
-| 4 | `Stage4_Classify.py` | Every atom in every 50 fs frame gets a state. Atom identities are tracked through O₂ injection and CO/CO₂ removal |
-| 5 | `Stage5_Events.py` | A state change counts once it has lasted 0.2 ps. Changes close in time and space are linked into one multi-atom event |
-| 6 | `Stage6_Kinetics.py` | Rates per event class with censoring and exact intervals, then Arrhenius fits |
-| 7 | `Stage7_Pathways.py` | The sequence of states each atom goes through, and where it ends up |
-| 8 | `Stage8_Mechanism.py` | Events written out as balanced equations |
+| 1 | `Stage1_Soap.py` | SOAP descriptor for every atom, one frame per ps (DScribe, cutoff 5.0 Å, n_max 6, l_max 4, width 0.5 Å, 1500 features) |
+| 2 | `Stage2_Pca.py` | PCA per element, fitted once and then kept fixed (95% of variance, 10 to 20 components) |
+| 3 | `Stage3_Cluster.py` | Gaussian mixture per element, number of states chosen on held-out likelihood. HDBSCAN can be selected for comparison |
+| 4 | `Stage4_Classify.py` | Assigns a state to every atom in every 50 fs frame and tracks atom identities through O₂ injection and CO/CO₂ removal |
+| 5 | `Stage5_Events.py` | Confirms a state change once it has lasted 0.2 ps and links changes that are close in time and space into one event |
+| 6 | `Stage6_Kinetics.py` | Rates per event class with censoring and exact intervals, Arrhenius fits |
+| 7 | `Stage7_Pathways.py` | Sequence of states per atom and the outcome at the end of the run |
+| 8 | `Stage8_Mechanism.py` | Writes each event as a balanced equation |
 
-There are also helpers in `Pipeline/` for the validation gate (`CheckGate_ZrC.py`), for looking at one event atom by atom (`ViewEvent.py`) and for the sensitivity sweeps (`SweepDescriptor.py`, `SweepReduction.py`).
+`Pipeline/` also has `CheckGate_ZrC.py` (the comparison with Paper 1), `ViewEvent.py` (prints one event atom by atom) and the two sensitivity sweeps, `SweepDescriptor.py` and `SweepReduction.py`.
 
-The input is 16 trajectories: four temperatures between 873 and 1273 K, four independent cells each, about 140 ps and 1 GB apiece. That gives 281 433 atomic environments to learn from. The whole thing runs in about an hour on a 12-core desktop, no GPU needed.
+The input is 16 trajectories, four temperatures between 873 and 1273 K with four independent cells each, about 140 ps and 1 GB per trajectory. That is 281 433 atomic environments. A full run takes about an hour on a 12-core desktop without a GPU.
 
-## What worked
+## Comparison with Paper 1
 
-Before reading any new chemistry off the output, I set a gate: the pipeline had to find the carbon states I already knew, by itself, and get the Paper 1 counts right. It did.
+Before reading anything new from the output, I checked that the pipeline finds the carbon states of Paper 1 without being given them, and that it gets the counts right.
 
-![The learned states recover the published chain-carbon counts under nine settings](Figures/Fig1_Gate.png)
+<img src="Figures/Fig1_Gate.png" width="720">
 
-The same goes for the carbon leaving as gas, which matched the removal ledger of the simulations in every variant. The chain-formation barrier also barely moved (0.24 to 0.30 eV across the nine variants).
+*Figure 1. (a) Chain carbons after 140 ps, summed over the four cells at each temperature. Line: bond rules, as published. Circles: learned states under nine settings, spread sideways so that they do not overlap. (b) Difference from the published count for each setting, in atoms, summed over the four temperatures (183 chain carbons in total). The four SOAP settings are above the grey line, the PCA and seed variants below it.*
 
-The other thing that worked was looking at atoms. I viewed a handful of events per class, and that caught a minimum-image bug that was reading a CO₂ as CO, plus a carbon state with the wrong name. Neither showed up in any summary statistic.
+Carbon leaving as gas matched the removal ledger of the simulations in every variant. The barrier for chain formation was between 0.24 and 0.30 eV in all nine.
 
-## What didn't
+I also looked at a few events of every class atom by atom with `ViewEvent.py`. That is how I found a minimum-image bug that counted a CO₂ as CO, and one carbon state that had been given the wrong name. Both were invisible in the summary numbers.
 
-The first clustering method I tried was HDBSCAN, and it lasted a day. It looks for dense blobs and calls everything else noise, and at a reacting interface most of the interesting atoms are "everything else". The Gaussian mixture that replaced it assigns every atom to something, but look at panels a and b below. Lattice carbon and chain carbon do sit apart. Carbon with one or two oxygens attached, which is exactly what I wanted to resolve, is smeared over both.
+## Why the event counts cannot be trusted
 
-![Carbon environments in PCA space, HDBSCAN noise fractions and mixture size](Figures/Fig2_Continuum.png)
+I started with HDBSCAN and dropped it on the first day, because it treats low-density environments as noise and at a reacting interface that is most of the atoms I care about (Figure 2c). The Gaussian mixture assigns every atom, but the states it finds for oxygen-loaded carbon are not separate groups in descriptor space. In Figure 2a lattice and chain carbon are apart. In Figure 2b, carbon with one or two oxygen neighbours is spread over both of them.
 
-When you tile a smooth cloud, where the tile borders fall depends on the settings, and atoms near a border hop across it just by vibrating. At the finest level 60 % of all "transitions" were this kind of flicker. It also means the event counts aren't stable. The ones at the top of the next figure are the events with a clean bond change, which bond rules catch anyway. The ones at the bottom are mostly two-oxygen states and O₂ adsorption bookkeeping.
+<img src="Figures/Fig2_Continuum.png" width="720">
 
-![Spread of each event count across settings](Figures/Fig3_ClassStability.png)
+*Figure 2. (a) Carbon environments on the first two principal components, marked by bond-rule label. (b) The same points marked by the number of oxygen neighbours. The points are 12 000 of the 94 037 carbon environments, drawn at random over all temperatures, and the labels were added after the fit. (c) Share of environments that HDBSCAN leaves unassigned, one circle per setting, spread sideways. (d) Gain in held-out log-likelihood of the mixture against the number of states. The grey line is 95% of the gain and the dots mark the number chosen, given in brackets.*
 
-I could make the output readable by merging tiles into chemically named families, but the names come from the bond rules. At that point it isn't unsupervised any more.
+Since the mixture is dividing up a continuous cloud, the boundaries between states move when the settings change, and an atom close to a boundary crosses it through thermal motion alone. At the finest level 60% of all transitions were of that kind. The event counts move with the boundaries (Figure 3). The stable classes at the top are the ones with a clear bond change, which the bond rules detect as well. The unstable ones are mainly the two-oxygen states and the transitions between gas-phase and adsorbed O₂.
 
-## The test that ended it
+<img src="Figures/Fig3_ClassStability.png" width="720">
 
-Before running them, I wrote down three tests that the learned states had to pass to earn their keep. The main one: take a lattice carbon that has picked up one oxygen, and predict whether it picks up a second within 5 ps. Does knowing the learned state help? Cross-validation was grouped by atom, so no atom is in both training and test.
+*Figure 3. Coefficient of variation of the event count of each class, across the four descriptor settings (filled) and across the PCA and seed variants (open). A class with one symbol appears in only one of the two sweeps. The shaded region starts at 40%. Right axis: typical number of events of the class in 16 cells over 140 ps.*
 
-![AUC for three feature sets](Figures/Fig4_KillTest.png)
+Merging the mixture states into chemically named families makes the output readable, but the names come from the bond rules, so that version is no longer unsupervised.
 
-It doesn't. The other two tests (do sub-states of the same family behave differently, and is there anything unknown hiding in the rarest 0.1 % of environments) came out negative too. The scripts are in `KillTests/`.
+## Prediction test
 
-One caveat I'd add: every feature set is close to chance here, including plain bond counts. My guess is that whether a carbon gets its next oxygen depends mostly on an O₂ arriving from outside the 5 Å the descriptor can see. So the test says the learned state adds nothing. It doesn't say the process is unpredictable.
+I decided on three tests before running them, to settle whether the learned states were worth keeping. The main one takes a lattice carbon that has one oxygen attached and predicts whether it gains a second within 5 ps, using logistic regression with cross-validation grouped by atom.
+
+<img src="Figures/Fig4_KillTest.png" width="520">
+
+*Figure 4. AUC for three sets of features. The bars start at 0.5, which is chance. The coloured bar includes the learned state.*
+
+The learned state does not help. The other two tests were negative as well. They asked whether sub-states of one family differ in what happens to them, and whether the rarest 0.1% of environments contain anything unknown. The scripts are in `KillTests/`.
+
+All three feature sets are close to chance, including plain bond counts. I think this is because the next oxygen has to arrive from the gas, from further away than the 5 Å that the descriptor covers. So I read the result as "the learned state adds no information", and I would not conclude from it that the process cannot be predicted at all.
 
 ## Running it
 
@@ -80,29 +86,29 @@ python Stage6_Kinetics.py --level family__nofl
 python CheckGate_ZrC.py --level family__nofl
 ```
 
-Everything defaults to the `ZrC` dataset and writes to `Cache/`. Stages skip work that's already done. Each script has its inputs, outputs and options in the docstring (`--help`).
+The scripts default to the `ZrC` dataset and write to `Cache/`. A stage skips anything it has already computed. Inputs, outputs and options are in each script's docstring and under `--help`.
 
-The trajectories are too big for the repo. Put them in `Data/datasets/ZrC/` or point `RD_DATA_DIR` at them. Details are in [Data/README.md](Data/README.md).
+The trajectories are not in the repository because of their size. They go in `Data/datasets/ZrC/`, or set `RD_DATA_DIR` to where they are (see [Data/README.md](Data/README.md)).
 
-To redraw the figures you don't need any of that: `python Figures/MakeFigures.py` works from the small files in `Figures/Data/`.
+The figures can be redrawn without the trajectories. Each has its own script in `Figures/` (for example `python Figures/Fig1_Gate.py`), reading the small files in `Figures/Data/`.
 
-## Things you should know
+## Notes
 
-- This is a tidied copy of research code from August and September 2026. The numbers come from the project log of that time. After tidying I syntax-checked the pipeline but have not rerun it from scratch. The figure script I did run.
-- The AUC values in the last figure are typed in from the log of the original run.
-- The "reference settings" row in the first figure used PCA coordinates fitted on a bigger data set that included two more compositions, which aren't in this repo. The four SOAP rows use ZrC only, and that is what this repo reproduces.
-- The code can handle nitrogen-containing cells (that's why the descriptor has an empty N channel). Only ZrC is included here.
-- Identifiers are in PascalCase. Project habit.
+- This is a tidied copy of research code from August and September 2026, and the numbers are from the project log of that time. I have syntax-checked the pipeline after tidying but not rerun it from the start. The figure scripts have been run.
+- The AUC values in Figure 4 are copied from the log of the original run.
+- The "Reference" row in Figure 1b used PCA coordinates fitted on a larger data set with two more compositions, which are not in this repository. The four SOAP rows use ZrC only and are what this repository reproduces.
+- The code also handles cells that contain nitrogen, which is why the descriptor has an N channel that stays empty for ZrC.
+- Identifiers are in PascalCase, as in the rest of my project code.
 
-## What's where
+## Layout
 
 ```
-Pipeline/      the eight stages, helpers, and Lib/ (config, trajectory reader, plotting)
-KillTests/     the three tests that decided it
-Graveyard/     the HDBSCAN sweep and why I dropped it
+Pipeline/      the eight stages, helper scripts and Lib/ (configuration, trajectory reader, plotting)
+KillTests/     the three tests described above
+Graveyard/     the HDBSCAN sweep with its results
 Notes/         descriptor sensitivity tables and the cluster atlas for ZrC
-Figures/       the four figures, the script that draws them, and its data
-Data/          where the trajectories go
+Figures/       figure scripts, their data and the figures
+Data/          place for the trajectories
 ```
 
 Philip Würzner, TU Delft

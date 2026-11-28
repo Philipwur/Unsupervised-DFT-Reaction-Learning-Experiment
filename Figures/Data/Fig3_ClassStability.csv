@@ -1,0 +1,28 @@
+Class,Event,Descriptor,Reduction,Worst,Events
+C: Lattice > Chain,lattice C → chain C,1.0,1.0,1.0,104
+O: O_onC > O_scale,O on carbon → O in the oxide,4.0,2.0,4.0,226
+C: Chain > Chain_O1,chain C → chain C–O,9.0,5.0,9.0,36
+O: O_scale > O_onC,O in the oxide → O on carbon,8.0,9.0,9.0,141
+O: O2_ads > O_scale,O2 adsorbed → O in the oxide,12.0,7.0,12.0,307
+C: Lattice > Lattice_O1,lattice C → lattice C–O,12.0,3.0,12.0,284
+C: Chain_O1 > Chain_O2,chain C–O → chain C(–O)2,6.0,14.0,14.0,39
+O: O2_gas > Removed,O2 gas → removed as CO/CO2,14.0,1.0,14.0,73
+C: Lattice_O1 > Removed,lattice C–O → removed as CO/CO2,,15.0,15.0,20
+O: O_onC > Removed,O on carbon → removed as CO/CO2,16.0,1.0,16.0,170
+C: Lattice_O1 > Lattice_O2,lattice C–O → lattice C(–O)2,19.0,7.0,19.0,79
+C: Chain_O1 > Chain,chain C–O → chain C,19.0,9.0,19.0,53
+O: O2_gas > O2_ads,O2 gas → O2 adsorbed,25.0,9.0,25.0,711
+O: O2_ads > O_onC,O2 adsorbed → O on carbon,29.0,4.0,29.0,286
+C: Lattice_O1 > Chain_O1,lattice C–O → chain C–O,32.0,21.0,32.0,81
+O: O2_gas > O_scale,O2 gas → O in the oxide,29.0,36.0,36.0,109
+C: Chain_O2 > Chain_O1,chain C(–O)2 → chain C–O,48.0,,48.0,18
+C: Lattice_O1 > Lattice,lattice C–O → lattice C,51.0,9.0,51.0,21
+C: Lattice_O2 > Removed,lattice C(–O)2 → removed as CO/CO2,55.0,,55.0,20
+O: O2_gas > O_onC,O2 gas → O on carbon,67.0,6.0,67.0,126
+O: O2_ads > O2_gas,O2 adsorbed → O2 gas,75.0,45.0,75.0,47
+C: Lattice_O1 > Chain_O2,lattice C–O → chain C(–O)2,,86.0,86.0,16
+C: Chain_O1 > Removed,chain C–O → removed as CO/CO2,104.0,,104.0,26
+C: Lattice_O2 > Chain_O2,lattice C(–O)2 → chain C(–O)2,116.0,92.0,116.0,31
+C: Chain_O2 > Removed,chain C(–O)2 → removed as CO/CO2,118.0,93.0,118.0,34
+O: O_scale > O2_ads,O in the oxide → O2 adsorbed,,128.0,128.0,4
+O: O_onC > O2_ads,O on carbon → O2 adsorbed,150.0,,150.0,8
