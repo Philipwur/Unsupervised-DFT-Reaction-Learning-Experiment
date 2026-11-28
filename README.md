@@ -2,7 +2,7 @@
 
 This is a side project from my PhD. In my first paper ([arXiv:2610.03293](https://arxiv.org/abs/2610.03293), called Paper 1 below) I classified carbon atoms in oxidising ZrC with hand-written bond rules: lattice carbon, carbon in a chain, carbon that left as CO or CO₂. Here I tried to get the same kind of states out of the trajectories by clustering atomic environments, with no rules given. I was hoping it would also pick up reactions I had not written a rule for.
 
-It reproduced the states I already had. It did not find new ones, and the event counts it gave depended on the clustering settings. After about a week I went back to the bond rules. I'm keeping the code here with the checks I ran, and [POSTMORTEM.md](POSTMORTEM.md) has my notes on why I think it did not work.
+It reproduced the states I already had. It did not find new ones, and the event counts it gave depended on the clustering settings. I went back to the bond rules. I'm keeping the code here with the checks I ran, and [POSTMORTEM.md](POSTMORTEM.md) has my notes on why I think it did not work.
 
 The trajectories were generated with [SGUSCHI](https://github.com/Philipwur/SGUSCHI).
 
@@ -45,7 +45,7 @@ I also looked at a few events of every class atom by atom with `ViewEvent.py`. T
 
 ## Why the event counts cannot be trusted
 
-I started with HDBSCAN and dropped it on the first day, because it treats low-density environments as noise and at a reacting interface that is most of the atoms I care about (Figure 2c). The Gaussian mixture assigns every atom, but the states it finds for oxygen-loaded carbon are not separate groups in descriptor space. In Figure 2a lattice and chain carbon are apart. In Figure 2b, carbon with one or two oxygen neighbours is spread over both of them.
+I started with HDBSCAN and dropped it, because it treats low-density environments as noise and at a reacting interface that is most of the atoms I care about (Figure 2c). The Gaussian mixture assigns every atom, but the states it finds for oxygen-loaded carbon are not separate groups in descriptor space. In Figure 2a lattice and chain carbon are apart. In Figure 2b, carbon with one or two oxygen neighbours is spread over both of them.
 
 <img src="Figures/Fig2_Continuum.png" width="720">
 

@@ -80,7 +80,7 @@ All feature sets scored close to chance, including bond counts alone. In an open
 
 - Compare against a known result before looking for new ones.
 - Look at the atoms for every result that will be quoted.
-- Write down the deciding tests before running them. It made the decision to stop quick.
+- Write down the deciding tests before running them. It made the decision to stop clear.
 - Bootstrap over trajectories instead of atoms. For one barrier this widened the uncertainty from 0.02 to 0.05 eV.
 - Read a count of zero in a finely divided state space as "fewer than about three".
 - Count the independent units before planning the analysis.
