@@ -111,4 +111,6 @@ Figures/       figure scripts, their data and the figures
 Data/          place for the trajectories
 ```
 
-Philip Würzner, TU Delft
+## Licence
+
+This work is licensed under the MIT licence, see [LICENSE](LICENSE). Copyright 2026 Philip Würzner, Delft University of Technology.
