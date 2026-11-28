@@ -1,0 +1,6 @@
+Variant,Comp_C,Purity_C,Families_C,Comp_O,Purity_O,Families_O,Comp_Zr,Purity_Zr,Families_Zr,GateChain,GateChainAbsDiff,GateGas,TransitionsAnion,TransitionsZr,AnionClasses5,Ea_Zr_front_arrival,R2_Zr_front_arrival,Ea_O2_dissociation,R2_O2_dissociation,Ea_chain_formation,R2_chain_formation,Ea_first_O,R2_first_O
+"reference (PerComp, K95)",21,0.98,6,20,0.971,4,18,0.972,5,37/33/48/70,5,31/49/38/39,3293,2484,34,0.132,0.66,0.152,0.84,0.258,0.94,0.078,0.85
+Pca90,16,0.98,6,18,0.978,4,17,0.974,5,36/34/47/72,8,31/49/38/39,3426,3291,35,0.113,0.97,0.162,0.75,0.239,0.91,0.068,0.7
+Pca99,20,0.985,7,19,0.977,4,21,0.971,5,35/31/48/69,0,31/49/38/39,3235,2009,35,0.132,0.97,0.188,0.75,0.251,0.92,0.055,0.72
+SeedA,16,0.98,6,18,0.979,4,16,0.964,5,36/33/48/69,3,31/49/38/39,3219,2479,34,0.084,0.77,0.167,0.58,0.256,0.93,0.072,0.85
+SeedB,19,0.98,6,19,0.977,4,21,0.976,5,37/33/48/70,5,31/49/38/39,3236,2382,33,0.113,0.88,0.082,0.18,0.257,0.93,0.076,0.86

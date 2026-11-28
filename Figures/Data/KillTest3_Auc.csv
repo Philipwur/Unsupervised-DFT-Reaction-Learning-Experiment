@@ -1,0 +1,4 @@
+Features,Auc
+Bond counts,0.532
+Bond counts + depth,0.562
+Bond counts + depth + learned state,0.530

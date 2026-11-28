@@ -1,72 +1,76 @@
 # Post-mortem
 
-This covers the ZrC part of the project. Sections 1 to 3 report what was measured. Section 4 is an interpretation of why it went this way and was not tested separately.
+Notes to myself on why the unsupervised pipeline didn't pay off, written after the fact. This covers ZrC only. The first three sections are what I measured. Section 4 is my reading of why, and I haven't tested it separately.
 
-## 1. Verdict
+## 1. Where it ended up
 
-- The pipeline worked as an instrument. Without being told what a chain carbon or a gas carbon is, it reproduced the published carbon counts of ZrC to within 5 atoms out of 183.
-- It did not discover anything. Three tests fixed in advance were all negative.
-- Where the learned states disagreed with the bond rules, the bond rules were right in every case that was checked by looking at atoms. Several early mechanistic claims that came from the learned states were withdrawn after such checks.
-- The work switched to bond rules as the primary classifier. The learned layer remains as an independent check.
-- What survives is infrastructure and habits: the trajectory reader, the per-frame atom table, the 0.2 ps persistence rule, the validation gate, the bootstrap over whole trajectories, and viewing events before believing them.
+The pipeline worked as an instrument. Without being told what a chain carbon or a gas carbon is, it reproduced the Paper 1 carbon counts to within 5 atoms out of 183.
 
-## 2. What was measured
+It didn't discover anything. I fixed three tests in advance and all three came out negative.
 
-**It found the known states unprompted.** Bulk, sub-surface and surface carbon, carbon with one or two oxygens, chain anchors, chain interiors, carbonyl ends, gas and adsorbed O₂. The carbon states agreed with the rule labels to 0.98 on average.
+Wherever the learned states and the bond rules disagreed and I went to look at the atoms, the bond rules were right. A few early claims about mechanism that came out of the learned states had to be withdrawn after those checks.
 
-**A version with no labels at all.** A second register merged mixture components only by how fast their mutual transitions reverse. It passed the same gate (36 / 34 / 49 / 70 chain carbons against 35 / 31 / 48 / 69).
+So the bond rules became the main classifier again and the learned states stayed on as an independent check.
 
-**Density clustering failed on the first day.** HDBSCAN left 27 to 66 % of carbon and 42 to 53 % of zirconium environments unassigned under every setting.
+A fair amount survived: the trajectory reader, the per-frame atom table, the 0.2 ps persistence rule, the validation gate, bootstrapping over whole trajectories, and the habit of looking at events before believing them.
 
-**Fine states flicker.** 60 % of all transitions at the fine level were thermal changes back and forth, with 20 to 40 % reversing within 1 ps. Coarsening to family states cut the transitions in one trajectory from 1018 to 374.
+## 2. What I measured
 
-**Half the event classes were unstable.** Of 23 classes, 12 agreed across variants and 5 varied by 40 % or more. The split of CO release between two routes changed from variant to variant. The zirconium side never became usable: its barrier came out between 0.07 and 0.19 eV depending on the dictionary.
+It found the known states without help: bulk, sub-surface and surface carbon, carbon with one or two oxygens, chain anchors, chain interiors, carbonyl ends, gas and adsorbed O₂. The carbon states agreed with the rule labels to 0.98 on average.
 
-**No lift over counts.** Predicting whether an oxygen-loaded lattice carbon gains a second oxygen within 5 ps, with validation grouped by atom: bond counts alone gave an AUC of 0.532, counts and depth 0.562, and adding the learned state 0.530.
+I also built a version with no labels anywhere, which merges mixture components purely by how fast atoms flip back and forth between them. It passed the same gate: 36 / 34 / 49 / 70 chain carbons against 35 / 31 / 48 / 69.
 
-**It can flag structures it has not seen.** An ideal cubic oxycarbide test cell was classified with full confidence but landed in the lowest 0.3 % of the density. This is the one capability the rules do not have.
+HDBSCAN failed on day one. It left 27 to 66 % of carbon and 42 to 53 % of zirconium environments unassigned under every setting I tried.
 
-## 3. How unsupervised it was
+The fine states flicker. 60 % of all transitions at the finest level were thermal back-and-forth, and 20 to 40 % reversed within 1 ps. Coarsening to chemical families took one trajectory from 1018 transitions to 374.
 
-A person had to make these choices before the output read as chemistry.
+Event counts depend on the settings. Of 27 event classes, 12 keep their count within 20 % whatever I change and 11 move by 40 % or more. The zirconium side never became usable. Its main barrier came out anywhere between 0.07 and 0.19 eV depending on the dictionary.
+
+No lift over bond counts. Predicting whether an oxygen-loaded lattice carbon gains a second oxygen within 5 ps, with validation grouped by atom: bond counts alone gave an AUC of 0.532, counts plus depth 0.562, and adding the learned state 0.530.
+
+One thing it can do that rules can't is flag a structure it hasn't seen. I fed it an ideal cubic oxycarbide cell, and it landed in the lowest 0.3 % of the density.
+
+## 3. How unsupervised was it really
+
+Not very. These are the choices I had to make by hand before the output read as chemistry:
 
 | Choice | Value |
 |---|---|
-| Persistence before a change counts | 0.2 ps, the setting that matters most for counts |
-| Guard against flicker | a bond count must change by 0.5 |
+| How long a change must last to count | 0.2 ps. This one moves the counts the most |
+| Flicker guard | a bond count has to change by 0.5 |
 | Level of states | chemically named families, which use the bond rule |
-| Splitting of mixed states | threshold 0.7 on two bond counts |
-| Merging in the label-free register | reversal score 0.3 (0.4 merges almost nothing, 0.2 breaks the gate) |
-| Linking of events | 0.3 ps and 3.5 Å |
+| Splitting mixed states | threshold 0.7 on two bond counts |
+| Merging in the label-free version | reversal score 0.3. At 0.4 almost nothing merges, at 0.2 the gate breaks |
+| Linking changes into events | within 0.3 ps and 3.5 Å |
 | Number of states | 95 % of the held-out likelihood gain |
-| Descriptor | cutoff and width were varied, n_max and l_max were not |
+| Descriptor | I varied cutoff and width, never n_max and l_max |
 
-## 4. Why (interpretation)
+## 4. Why I think it went this way
 
-**The chemistry is discrete and the descriptor is continuous.** A reaction in these cells is a change of bond topology: an atom gains or loses one neighbour. A bond count records that exactly. A SOAP vector records the same change plus everything else about the neighbourhood, and at 900 to 1300 K most of the rest is thermal motion and distance from the surface. The 0.98 agreement says the learned states are close to a refinement of the rule labels. A refinement can add information only inside a rule class, and the prediction test says that part carries none.
+**The chemistry is discrete and the descriptor isn't.** A reaction in these cells is an atom gaining or losing a neighbour. A bond count records exactly that. A SOAP vector records it too, along with everything else about the neighbourhood, and at 900 to 1300 K "everything else" is mostly thermal wobble and how deep the atom sits. The 0.98 agreement tells me the learned states are roughly the rule labels with extra subdivisions. Subdivisions can only add information inside a rule class, and the prediction test says there isn't any there.
 
-**Clustering looks for density peaks, and a growing interface has none.** Density clustering assumes stable states that a system visits again and again. At a driven interface each atom passes through a sequence of environments once, and those environments are spread continuously between carbide and oxide. Transition environments are short-lived and few, so they are low density by construction. HDBSCAN calling them noise was the method working as designed on data that do not fit its premise. A mixture covers the continuum with tiles instead, and an atom near a tile border crosses it by vibrating. That is the flicker, and it is why only states separated by a real gap were stable.
+**Clustering wants density peaks and a growing interface doesn't have them.** Density clustering assumes states that the system keeps coming back to. At a driven interface each atom passes through its environments once, on the way from carbide to oxide or gas. The in-between environments are short-lived and rare, so they are low density by construction. HDBSCAN calling them noise is HDBSCAN working correctly on data that doesn't suit it. A mixture papers over this by tiling the cloud, and then atoms near a tile border cross it by vibrating. That explains the flicker, and it explains why only the states with a real gap between them (lattice, chain, gas) were stable.
 
-**A fine state space and few events make false zeros.** With about 20 states per element there are several hundred possible transitions, and most classes hold fewer than 12 events. For a class with 10 events the counting error alone is about 30 %. For a class with zero observed events the 95 % upper limit is still 3. Coarse states defined in advance are the statistically safer choice at this amount of data.
+**Lots of states and few events gives you false zeros.** With around 20 states per element there are hundreds of possible transitions, and most of them have fewer than 12 events. Ten events means about 30 % counting error before anything else goes wrong. Zero observed events still allows three at the 95 % level. With this little data, a few coarse states defined up front are the safer choice.
 
-**The amount of data was smaller than it looked.** The clustering saw hundreds of thousands of atomic environments, but for any claim about temperature the independent unit is the trajectory, and there are four per temperature. Atoms in one cell share their gas supply, their surface and their history.
+**I had less data than it looked like.** The clustering saw a few hundred thousand environments, which feels like plenty. But for any statement about temperature the independent unit is the trajectory, and I have four per temperature. Atoms in the same cell share a gas supply, a surface and a history.
 
-**Names bring the rules back in.** A learned state means nothing to a reader until it has a name, and the names came from the dominant rule label. So every statement in chemical words passed through the rules anyway.
+**The names bring the rules back in anyway.** A learned state means nothing to a reader until it has a name, and I named them after their dominant rule label. So every sentence in chemical words went through the rules regardless.
 
-**A caution on the prediction test.** All feature sets scored near chance. In an open cell fed from the gas, whether a carbon atom receives its next oxygen within 5 ps depends on an oxygen arriving from outside the 5 Å cutoff, which no descriptor of the carbon's own surroundings contains. The test shows that the learned state adds nothing. It does not show that the process is unpredictable.
+**The prediction test needs a caveat.** Everything scored near chance, including plain bond counts. In an open cell fed from the gas, whether a carbon gets its next oxygen within 5 ps probably depends on an O₂ arriving from outside the 5 Å cutoff, and no descriptor of the carbon's own surroundings can know that. The test shows the learned state adds nothing. It doesn't show the process can't be predicted.
 
-## 5. Where a learned layer could still pay off
+## 5. Where I'd still use it
 
-- **Quality control for new runs:** flagging environments the dictionary has not seen.
-- **With far more events:** trajectories from a machine-learned interatomic potential in larger cells would supply the event counts that are missing here.
-- **Averaging the descriptor over a few tenths of a ps before clustering,** so that thermal spread is removed before the mixture sees it. This was not tried.
-- **Events first, states second:** detect each change of the bond graph, then group the changes by their local signature. The bond graph is discrete even where the states are a continuum.
+- As quality control on new runs, flagging environments the dictionary hasn't seen.
+- With far more events. A machine-learned potential in bigger cells would give the event counts I'm missing here.
+- With the descriptor averaged over a few tenths of a ps before clustering, so the thermal spread is gone before the mixture sees it. I never tried this.
+- Events first, states second. Detect every change in the bond graph, then group the changes by what the surroundings look like. The bond graph is discrete even where the states are a smear.
 
-## 6. What to carry forward
+## 6. What I'm keeping
 
-1. Set a validation gate before looking at new chemistry.
-2. View atoms for every headline class.
-3. Write the kill tests down before running them. Three tests ended a line of work in one day without argument.
-4. Bootstrap over trajectories, not over atoms. It widened the uncertainty of one barrier from 0.02 to 0.05 eV.
+1. Set a validation gate before looking for anything new.
+2. Look at the atoms for every headline result.
+3. Write the kill tests down before running them. Three tests ended this line of work in a day, with no arguing afterwards.
+4. Bootstrap over trajectories, not atoms. It widened the uncertainty on one barrier from 0.02 to 0.05 eV.
 5. Treat a zero count in a finely split state space as "fewer than about three".
-6. Count the independent units before planning an analysis.
+6. Count the independent units before planning the analysis.
