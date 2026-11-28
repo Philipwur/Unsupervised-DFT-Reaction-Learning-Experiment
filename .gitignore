@@ -1,0 +1,9 @@
+# Regenerable stage outputs
+Cache/
+# Raw trajectories (about 1 GB each)
+Data/datasets/**/*.xyz
+Data/datasets/**/*.csv
+__pycache__/
+*.pyc
+# VASP pseudopotentials are licensed and must never be committed
+POTCAR*

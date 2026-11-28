@@ -1,0 +1,17 @@
+name: reaction-discovery
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy=2.0
+  - scipy
+  - pandas=2.2
+  - pyarrow
+  - scikit-learn
+  - joblib
+  - matplotlib
+  - ase
+  - dscribe=2.1
+  - hdbscan
+  - umap-learn
+  - numba
